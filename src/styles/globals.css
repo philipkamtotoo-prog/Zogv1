@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/**
+ * Global styles for Alien TV
+ * @module styles
+ */
+
+@theme {
+  /* Colors */
+  --color-void: #0b0e14;
+  --color-card: #1a1f2e;
+  --color-primary: #e2e8f0;
+  --color-muted: #94a3b8;
+  --color-terminal: #00ff41;
+  --color-cyan: #4cc9f0;
+  --color-pink: #f72585;
+  --color-yellow: #ffee00;
+  --color-zog: #a3e635;
+}
+
+/* Base styles */
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #0b0e14;
+  color: #e2e8f0;
+}
+
+/* Monospace font for game UI */
+.font-mono {
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+}
+
+/* Text glow effect for neon elements */
+.text-glow {
+  text-shadow: 0 0 5px currentColor;
+}
+
+/* CRT overlay specific */
+.crt-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #1a1f2e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #4cc9f0;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3db8df;
+}
+
+/* Selection color */
+::selection {
+  background: #4cc9f0;
+  color: #0b0e14;
+}
+
+/* Animation delays for loading dots */
+.delay-75 {
+  animation-delay: 75ms;
+}
+
+.delay-150 {
+  animation-delay: 150ms;
+}
