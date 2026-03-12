@@ -16,18 +16,18 @@
 
 ### 2.1 核心色彩
 
-| 角色 | 变量名 | 色值 | 用途 |
-|------|--------|------|------|
-| **背景** | `--color-void` | `#0b0e14` | 主背景、深空黑 |
-| | `--color-card` | `#1a1f2e` | 卡片/面板背景 |
-| | `--color-crt-scanline` | `rgba(18, 16, 16, 0.5)` | CRT 扫描线叠加 |
-| **文字** | `--color-primary` | `#e2e8f0` | 主文字、Slate 200 |
-| | `--color-muted` | `#94a3b8` | 辅助文字、Slate 400 |
-| | `--color-terminal` | `#00ff41` | 终端绿、战斗日志 |
-| **强调** | `--color-cyan` | `#4cc9f0` | 交互按钮、链接 |
-| | `--color-pink` | `#f72585` | 警示、暴击、危险 |
-| | `--color-yellow` | `#ffee00` | 金币、警告、重要 |
-| | `--color-zog` | `#a3e635` | Zog 主题色、友好 |
+| 角色     | 变量名                    | 色值                      | 用途             |
+| ------ | ---------------------- | ----------------------- | -------------- |
+| **背景** | `--color-void`         | `#0b0e14`               | 主背景、深空黑        |
+|        | `--color-card`         | `#1a1f2e`               | 卡片/面板背景        |
+|        | `--color-crt-scanline` | `rgba(18, 16, 16, 0.5)` | CRT 扫描线叠加      |
+| **文字** | `--color-primary`      | `#e2e8f0`               | 主文字、Slate 200  |
+|        | `--color-muted`        | `#94a3b8`               | 辅助文字、Slate 400 |
+|        | `--color-terminal`     | `#00ff41`               | 终端绿、战斗日志       |
+| **强调** | `--color-cyan`         | `#4cc9f0`               | 交互按钮、链接        |
+|        | `--color-pink`         | `#f72585`               | 警示、暴击、危险       |
+|        | `--color-yellow`       | `#ffee00`               | 金币、警告、重要       |
+|        | `--color-zog`          | `#a3e635`               | Zog 主题色、友好     |
 
 ### 2.2 Tailwind 映射
 
@@ -47,6 +47,7 @@
 ```
 
 **Tailwind 使用**：
+
 ```tsx
 <div className="bg-void text-primary">主背景</div>
 <div className="bg-card text-cyan">卡片</div>
@@ -57,23 +58,23 @@
 
 ## 3. 字体系统
 
-| 用途 | 字体 | 权重 |
-|------|------|------|
-| UI 文本 | Inter | 400 / 500 / 600 / 700 |
-| 终端/代码 | JetBrains Mono | 400 / 500 / 600 |
-| 游戏标题 | Inter (Bold) | 700 |
+| 用途    | 字体             | 权重                    |
+| ----- | -------------- | --------------------- |
+| UI 文本 | Inter          | 400 / 500 / 600 / 700 |
+| 终端/代码 | JetBrains Mono | 400 / 500 / 600       |
+| 游戏标题  | Inter (Bold)   | 700                   |
 
 ### 3.1 字号规范
 
-| 层级 | 字号 | class | 用途 |
-|------|------|-------|------|
-| Display | 48px | `text-5xl` | 页面大标题 |
-| H1 | 36px | `text-4xl` | 游戏标题 |
-| H2 | 24px | `text-3xl` | 区域标题 |
-| H3 | 20px | `text-xl` | 卡片标题 |
-| Body | 16px | `text-base` | 正文、按钮 |
-| Caption | 14px | `text-sm` | 辅助说明 |
-| Meta | 12px | `text-xs` | 元信息、标签 |
+| 层级      | 字号   | class       | 用途     |
+| ------- | ---- | ----------- | ------ |
+| Display | 48px | `text-5xl`  | 页面大标题  |
+| H1      | 36px | `text-4xl`  | 游戏标题   |
+| H2      | 24px | `text-3xl`  | 区域标题   |
+| H3      | 20px | `text-xl`   | 卡片标题   |
+| Body    | 16px | `text-base` | 正文、按钮  |
+| Caption | 14px | `text-sm`   | 辅助说明   |
+| Meta    | 12px | `text-xs`   | 元信息、标签 |
 
 ---
 
@@ -151,12 +152,12 @@
 
 ### 5.1 应用范围
 
-| 区域 | CRT 效果 |
-|------|----------|
-| 电视画面（战斗） | ✅ 启用 |
-| 电视待机画面 | ✅ 启用 |
-| 客厅主界面 | ❌ 不启用 |
-| 全局覆盖 | ❌ 不启用 |
+| 区域       | CRT 效果 |
+| -------- | ------ |
+| 电视画面（战斗） | ✅ 启用   |
+| 电视待机画面   | ✅ 启用   |
+| 客厅主界面    | ❌ 不启用  |
+| 全局覆盖     | ❌ 不启用  |
 
 ### 5.2 CRT 组件
 
@@ -265,12 +266,12 @@ export function CRTOverlay({ children, enabled = true }: CRTOverlayProps) {
 
 ### 7.1 断点
 
-| 断点 | 宽度 | 前缀 |
-|------|------|------|
-| sm | 640px | `sm:` |
-| md | 768px | `md:` |
-| lg | 1024px | `lg:` |
-| xl | 1280px | `xl:` |
+| 断点  | 宽度     | 前缀    |
+| --- | ------ | ----- |
+| sm  | 640px  | `sm:` |
+| md  | 768px  | `md:` |
+| lg  | 1024px | `lg:` |
+| xl  | 1280px | `xl:` |
 
 ### 7.2 移动端适配
 
@@ -292,34 +293,26 @@ export function CRTOverlay({ children, enabled = true }: CRTOverlayProps) {
 ### 8.1 预定义动画
 
 | 动画名 | CSS 类 | 用途 |
-|--------|--------|------|
+|----------|------------------|------|
 | Fade In | `animate-fade-in` | 元素出现 |
 | Pulse | `animate-pulse` | 加载状态 |
 | Bounce | `animate-bounce` | 提示动画 |
 | Typewriter | `animate-typewriter` | 打字机效果 |
 
-### 8.2 Framer Motion 使用
+### 8.2 CSS 动画使用
 
 ```tsx
-import { motion } from 'framer-motion';
-
 // 元素出现动画
-<motion.div
-  initial={{ opacity: 0, y: 20 }}
-  animate={{ opacity: 1, y: 0 }}
-  transition={{ duration: 0.3 }}
->
+<div className="animate-fade-in">
   {children}
-</motion.div>
+</div>
 
-// 数字滚动
-<motion.span
-  initial={{ opacity: 0 }}
-  animate={{ opacity: 1 }}
->
-  {value}
-</motion.span>
+// 打字机效果 (使用 Typewriter 组件)
+import { Typewriter } from '../components/ui/Typewriter';
+<Typewriter text={content} speed={50} />
 ```
+
+> **注意**: 当前实现使用纯 CSS 动画替代 Framer Motion。
 
 ---
 
@@ -339,11 +332,67 @@ import { Settings, Volume2, User } from 'lucide-react';
 
 ## 10. UI 组件清单
 
-| 组件 | 路径 | 说明 |
-|------|------|------|
-| Button | `components/common/Button.tsx` | 按钮变体 |
-| Input | `components/common/Input.tsx` | 输入框 |
-| Modal | `components/common/Modal.tsx` | 弹窗 |
-| Toast | `components/common/Toast.tsx` | 提示 |
+| 组件         | 路径                                 | 说明     |
+| ---------- | ---------------------------------- | ------ |
+| Button     | `components/common/Button.tsx`     | 按钮变体   |
+| Input      | `components/common/Input.tsx`      | 输入框    |
+| Modal      | `components/common/Modal.tsx`      | 弹窗     |
+| Toast      | `components/common/Toast.tsx`      | 提示     |
 | CRTOverlay | `components/common/CRTOverlay.tsx` | CRT 效果 |
-| CoinWidget | `components/common/CoinWidget.tsx` | 金币显示 |
+| CoinWidget | `components/common/CoinWidget.tsx` | 金币显示   |
+
+## 11. 自定义 Hooks
+
+| Hook | 路径 | 说明 |
+|------|------|------|
+| useIdleIncome | `hooks/useIdleIncome.ts` | 挂机收益 Hook，根据场景自动产出金币 |
+
+---
+
+## 12. 页面路由
+
+| 路径 | 组件 | 说明 |
+|------|------|------|
+| `/` | `SplashScreen` | 启动页 |
+| `/hub` | `HubView` | 客厅主页 |
+| `/shop` | `ShopView` | 银河百货商店 |
+| `/inventory` | `InventoryView` | 背包/仓库 |
+| `/arena` | `ArenaView` | 竞技场战斗 |
+| `/agent` | `AgentDashboard` | 演员管理面板 |
+
+### 12.1 路由配置
+
+```typescript
+// src/App.tsx
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { HubView } from './pages/HubView';
+import { ShopView } from './pages/ShopView';
+import { InventoryView } from './pages/InventoryView';
+import { ArenaView } from './pages/ArenaView';
+import { AgentDashboard } from './pages/AgentDashboard';
+
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<SplashScreen />} />
+        <Route path="/hub" element={<HubView />} />
+        <Route path="/shop" element={<ShopView />} />
+        <Route path="/inventory" element={<InventoryView />} />
+        <Route path="/arena" element={<ArenaView />} />
+        <Route path="/agent" element={<AgentDashboard />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+```
+
+### 12.2 页面布局
+
+| 页面 | 布局 | 特殊说明 |
+|------|------|----------|
+| HubView | 左侧 Zog + 右侧电视 | 全局状态栏 |
+| ShopView | 单列卡片布局 | 商店购买 |
+| InventoryView | 网格布局 | 物品管理 |
+| ArenaView | CRT 全屏容器 | 战斗画面 |
+| AgentDashboard | 表格+详情弹窗 | 演员管理 |

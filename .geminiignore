@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+*.tsbuildinfo
+
+# Sensitive files
+.env
+.claude/
+
+# Version control
+.git/
+
+# Large or irrelevant files
+package-lock.json
+progress.txt
+lesson.md

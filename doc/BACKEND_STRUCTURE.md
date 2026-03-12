@@ -6,10 +6,14 @@
 
 | 数据类型 | 存储方式 | 文件路径 |
 |----------|----------|----------|
-| 玩家存档 | LowDB (JSON) | `data/db.json` |
-| 静态配置 | JSON 文件 | `src/assets/data/*.json` |
+| 玩家存档 | Zustand Persist (IndexedDB) | `src/stores/index.ts` |
+| Zog 数据 | Zustand Persist (独立 Store) | `src/features/zog/zogSlice.ts` |
+| 演员数据 | Zustand Persist (独立 Store) | `src/features/meta/metaSlice.ts` |
+| 静态配置 | TypeScript 常量 | `src/core/constants/index.ts` |
 | API Key | LocalStorage | 浏览器存储 |
 | 运行时状态 | Zustand | 内存 |
+
+> **注意**: 本项目使用 Zustand Persist 中间件将状态持久化到 IndexedDB（通过 GameStorageAdapter），而非 localStorage。
 
 ---
 
@@ -18,466 +22,419 @@
 ### 2.1 角色卡库 (Agent Cards)
 
 ```typescript
-// src/assets/data/agents.json
-interface AgentCard {
+// src/core/constants/index.ts
+interface StaticActorData {
   id: string;
   name: string;
-  personality: string;
-  avatar: string; // 图片路径
-  baseStats: {
-    atk: number;      // 攻击力 1-100
-    hp: number;        // 血量 1-100
-    luck: number;      // 幸运值 1-100
-    obedience: number; // 听话度 1-100
-  };
-  tags: string[];      // 性格标签
-  description: string;  // 简短描述
+  avatar: string;
+  desc: string;
+  systemPrompt: string;
+  battleStyle: string;
+  baseHp: number;
+  baseAtk: number;
 }
 
-const AGENT_POOL: AgentCard[] = [
-  {
-    id: 'agent_001',
+const STATIC_ACTORS: Record<string, StaticActorData> = {
+  'entity_1': {
     name: 'T-Dog',
-    personality: '愤世嫉俗的哲学家',
-    avatar: '/assets/agents/t-dog.png',
-    baseStats: {
-      atk: 85,
-      hp: 60,
-      luck: 30,
-      obedience: 45
-    },
-    tags: [' philosopher', 'cynical', 'talkative'],
-    description: '一只长着电视头的狗，喜欢发表长篇大论'
+    avatar: '🐶',
+    desc: '忠诚、勇敢、重情重义的战士AI',
+    systemPrompt: '你是一只重装机械犬...',
+    battleStyle: '防御型坦克...',
+    baseHp: 100,
+    baseAtk: 85,
   },
-  // ... 50+ 预设角色
-];
+  // ... 更多预设角色
+};
 ```
 
 ### 2.2 场景配置 (Scenarios)
 
 ```typescript
-// src/assets/data/scenarios.json
-interface ScenarioConfig {
+// src/features/battle/mockData.ts
+interface BattleScenario {
   id: string;
   name: string;
   description: string;
-  winCondition: 'HP' | 'ATK' | 'LUCK';
-  environmentPrompt: string; // AI 描述生成 Prompt
-  backgroundImage: string;
+  requiredActors: number;
+  rulesPrompt?: string;
 }
 
-const SCENARIOS: ScenarioConfig[] = [
+const MOCK_SCENARIOS: BattleScenario[] = [
   {
     id: 'tiktok_battle',
     name: 'TikTok 流量战',
-    description: '5 个 AI 抢占流量',
-    winCondition: 'HP',
-    environmentPrompt: 'Generate a short, absurd description for a TikTok Battle on planet Doda.',
-    backgroundImage: '/assets/scenarios/tiktok.png'
+    description: '5 AI 抢占流量',
+    requiredActors: 5,
   },
   {
     id: 'island_survival',
     name: '荒岛大逃杀',
-    description: '只有木头和渡渡鸟的小岛',
-    winCondition: 'HP_ATK',
-    environmentPrompt: 'Generate a description for a deserted island with only wood and dodos.',
-    backgroundImage: '/assets/scenarios/island.png'
+    description: '生存竞赛模式',
+    requiredActors: 5,
   },
   {
     id: 'casino_night',
     name: '星际赌场',
-    description: '勾搭酒保，赢得一切',
-    winCondition: 'LUCK',
-    environmentPrompt: 'Generate a description for a futuristic casino in space.',
-    backgroundImage: '/assets/scenarios/casino.png'
-  }
+    description: '运气与心机',
+    requiredActors: 3,
+  },
 ];
 ```
 
 ### 2.3 变异池 (Mutations)
 
 ```typescript
-// src/assets/data/mutations.json
-interface MutationConfig {
+// src/features/battle/mockData.ts
+interface BattleMutation {
   id: string;
   name: string;
   description: string;
-  effect: string; // 效果描述
-  systemPrompt: string; // 注入 AI 的指令
+  effect: string;
 }
 
-const MUTATIONS: MutationConfig[] = [
+const MOCK_MUTATIONS: BattleMutation[] = [
   {
     id: 'stutter',
     name: '全员结巴',
     description: '所有 AI 说话必须带"阿巴阿巴"',
     effect: 'ATK * 0.7',
-    systemPrompt: 'All characters must speak with stutters, adding "阿巴阿巴" to their sentences.'
   },
   {
     id: 'truth_mode',
     name: '真心话模式',
     description: '无法撒谎，攻击力翻倍',
     effect: 'ATK * 2.0',
-    systemPrompt: 'All characters cannot lie. They must speak only the truth. Attack power is doubled.'
   },
   {
     id: 'cyber_psychosis',
     name: '赛博精神病',
     description: '每隔一轮发疯大笑',
     effect: 'UNSTABLE',
-    systemPrompt: 'Every other round, all characters must laugh maniacally like a cyber-psycho.'
-  }
+  },
 ];
 ```
 
-### 2.4 收音机段子库 (Radio Content)
+### 2.4 零食配置
 
 ```typescript
-// src/assets/data/radio.json
-interface RadioSegment {
+// src/core/constants/index.ts
+interface ShopItem {
   id: string;
-  content: string;
-  duration: number; // 播放时长(ms)
-  category: 'news' | 'ad' | 'joke' | 'weather';
+  name: string;
+  icon: string;
+  price: number;
+  expBonus?: number;
+  affectionBonus?: number;
+  description?: string;
+  category?: 'snack' | 'combat' | 'cosmetic';
 }
 
-const RADIO_CONTENT: RadioSegment[] = [
-  {
-    id: 'radio_001',
-    content: '震惊！Zog 星系发现神秘代码...',
-    duration: 3000,
-    category: 'news'
+const SNACK_SHOP_ITEMS: Record<string, ShopItem> = {
+  used_battery: {
+    id: 'used_battery',
+    name: '二手干电池',
+    icon: '🔋',
+    price: 50,
+    expBonus: 5,
   },
+  // ... 更多零食
+};
+```
+
+---
+
+## 3. Zustand Store 数据结构
+
+### 3.1 主 Store 架构
+
+```typescript
+// src/stores/index.ts
+interface PlayerSlice {
+  gold: number;
+  keyboardLevel: number;
+  crtLevel: number;
+  inventory: Record<string, number>;
+  statistics: { watchTime: number; interventions: number };
+  addGold: (amount: number, source?: string) => void;
+  spendGold: (amount: number) => boolean;
+  buyItem: (itemId: string) => boolean;
+}
+
+interface ZogSlice {
+  affection: number;
+  currentActivity: ZogActivity;
+  focusMode: boolean;
+  chatHistory: ChatMessage[];
+}
+
+interface ArenaDraftSlice {
+  draftMode: 'DIRECTOR' | 'REALTIME';
+  selectedScenario: string | null;
+  activeMutations: string[];
+  betTargetId: string | null;
+  betAmount: number;
+}
+
+interface CombatSlice {
+  combatStatus: CombatStatus;
+  roundCount: number;
+  agentsRuntime: AgentRuntime[];
+  battleLogs: BattleLog[];
+}
+
+interface SettingsSlice {
+  volume: number;
+  language: string;
+  apiConfig: ModelConfig;
+}
+```
+
+### 3.2 独立 Zog Store
+
+```typescript
+// src/features/zog/zogSlice.ts
+interface ZogStore {
+  // 状态
+  currentState: ZogState;
+  currentScript: ZogSessionScript | null;
+  isAway: boolean;
+  chatHistory: ChatMessage[];
+  exp: number;
+  level: number;
+
+  // 方法
+  addExp(amount: number, source: 'GIFT' | 'CHAT'): void;
+  addChatMessage(message): void;
+  generateDailyScript(): Promise<void>;
+  startScavenge(): boolean;
+  completeScavenge(): { gold: number; item?: string; text: string } | null;
+}
+
+// 持久化配置
+persist(
+  (set, get) => ({ /* ... */ }),
   {
-    id: 'radio_002',
-    content: '出售二手光剑，九成新，附赠说明书。',
-    duration: 2500,
-    category: 'ad'
-  },
+    name: 'zog-storage',
+    storage: createJSONStorage(() => GameStorageAdapter),
+    partialize: (state) => ({
+      currentScript: state.currentScript,
+      chatHistory: state.chatHistory,
+      exp: state.exp,
+      level: state.level,
+    }),
+  }
+)
+```
+
+### 3.3 持久化配置
+
+```typescript
+// src/stores/index.ts
+persist(
+  (set, get) => ({ /* ... */ }),
   {
-    id: 'radio_003',
-    content: '为什么程序员不喜欢户外活动？因为户外有太多 BUG！',
-    duration: 2000,
-    category: 'joke'
+    name: 'game-storage',
+    partialize: (state) => ({
+      gold: state.gold,
+      inventory: state.inventory,
+      keyboardLevel: state.keyboardLevel,
+      crtLevel: state.crtLevel,
+      affection: state.affection,
+    }),
   }
-];
+)
 ```
 
 ---
 
-## 3. LowDB 数据结构
+## 4. AI API 接口定义
 
-### 3.1 数据库 Schema
-
-```typescript
-// src/core/db/schema.ts
-interface GameData {
-  player: {
-    id: string;
-    gold: number;
-    keyboardLevel: number;
-    crtLevel: number;
-    inventory: string[];
-    statistics: {
-      totalWatchTime: number;
-      totalInterventions: number;
-      battlesWon: number;
-      agentsSupported: number;
-    };
-    createdAt: number;
-    updatedAt: number;
-  };
-  zog: {
-    affection: number;
-    unlockedExpressions: string[];
-    unlockedActions: string[];
-    walkHistory: WalkRecord[];
-  };
-  settings: {
-    volume: number;
-    language: string;
-    apiProviders: {
-      siliconflow?: string; // Base64 加密
-      gemini?: string;
-      openai?: string;
-      claude?: string;
-    };
-  };
-  battleHistory: BattleRecord[];
-}
-
-interface WalkRecord {
-  id: string;
-  startTime: number;
-  endTime: number;
-  photoUrl?: string;
-  diary?: string;
-  items: string[];
-}
-
-interface BattleRecord {
-  id: string;
-  scenarioId: string;
-  winnerId: string;
-  duration: number;
-  goldEarned: number;
-  timestamp: number;
-  agents: {
-    id: string;
-    finalHp: number;
-    damageDealt: number;
-  }[];
-}
-```
-
-### 3.2 数据访问层
+### 4.1 统一 LLM 客户端
 
 ```typescript
-// src/core/db/repositories/PlayerRepository.ts
-import { Low } from 'lowdb';
-import type { GameData } from '../schema';
+// src/core/llm/client.ts
 
-export class PlayerRepository {
-  constructor(private db: Low<GameData>) {}
-
-  async getPlayer() {
-    return this.db.data.player;
-  }
-
-  async addGold(amount: number) {
-    this.db.data.player.gold += amount;
-    this.db.data.player.updatedAt = Date.now();
-    await this.db.write();
-  }
-
-  async spendGold(amount: number): Promise<boolean> {
-    if (this.db.data.player.gold >= amount) {
-      this.db.data.player.gold -= amount;
-      this.db.data.player.updatedAt = Date.now();
-      await this.db.write();
-      return true;
-    }
-    return false;
-  }
-
-  async upgradeKeyboard() {
-    const cost = this.getKeyboardUpgradeCost();
-    if (await this.spendGold(cost)) {
-      this.db.data.player.keyboardLevel += 1;
-      await this.db.write();
-      return true;
-    }
-    return false;
-  }
-
-  private getKeyboardUpgradeCost() {
-    const level = this.db.data.player.keyboardLevel;
-    return Math.pow(level, 2) * 500; // 500, 2000, 4500, ...
-  }
-}
-```
-
----
-
-## 4. 预留 SQL Schema（后续迁移）
-
-```sql
--- 玩家表
-CREATE TABLE players (
-  id TEXT PRIMARY KEY,
-  gold INTEGER DEFAULT 0,
-  keyboard_level INTEGER DEFAULT 1,
-  crt_level INTEGER DEFAULT 1,
-  inventory TEXT DEFAULT '[]',
-  statistics TEXT DEFAULT '{"totalWatchTime":0,"totalInterventions":0}',
-  created_at INTEGER,
-  updated_at INTEGER
-);
-
--- Zog 状态表
-CREATE TABLE zog_state (
-  player_id TEXT PRIMARY KEY,
-  affection INTEGER DEFAULT 0,
-  unlocked_expressions TEXT DEFAULT '[]',
-  unlocked_actions TEXT DEFAULT '[]',
-  FOREIGN KEY (player_id) REFERENCES players(id)
-);
-
--- 角色配置表
-CREATE TABLE agent_configs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  player_id TEXT,
-  base_agent_id TEXT,
-  user_prompt TEXT,
-  created_at INTEGER,
-  FOREIGN KEY (player_id) REFERENCES players(id)
-);
-
--- 战斗记录表
-CREATE TABLE battle_history (
-  id TEXT PRIMARY KEY,
-  player_id TEXT,
-  scenario_id TEXT,
-  winner_agent_id TEXT,
-  duration INTEGER,
-  gold_earned INTEGER,
-  agents_data TEXT,
-  created_at INTEGER,
-  FOREIGN KEY (player_id) REFERENCES players(id)
-);
-
--- API Key 存储表
-CREATE TABLE api_keys (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  player_id TEXT,
-  provider TEXT,
-  encrypted_key TEXT,
-  created_at INTEGER,
-  FOREIGN KEY (player_id) REFERENCES players(id)
-);
-```
-
----
-
-## 5. AI API 接口定义
-
-### 5.1 统一 AI 接口
-
-```typescript
-// src/core/ai/AIService.ts
-
-interface Message {
+export interface LLMMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
-interface ChatOptions {
-  model: string;
-  maxTokens?: number;
-  temperature?: number;
-  responseFormat?: { type: 'json_object' };
+export interface BattleResponse {
+  dialogue: string;
+  action?: string;
+  targetId?: string;
 }
 
-interface ChatResponse {
-  content: string;      // 对话内容
-  action?: string;      // 动作描述
-  damageDealt?: number; // 造成的伤害
-  damageTaken?: number; // 承受的伤害
-  deltaHp?: Record<string, number>; // 各 Agent HP 变化
+export interface JudgeVerdict {
+  action_multiplier: number;
+  damage?: number;
+  targetId?: string;
+  judge_comment?: string;
 }
 
-interface AIProvider {
-  name: string;
-  chat(messages: Message[], options: ChatOptions): Promise<ChatResponse>;
-}
-```
-
-### 5.2 硅基流动实现
-
-```typescript
-// src/core/ai/SiliconFlow.ts
-import OpenAI from 'openai';
-
-export class SiliconFlowProvider implements AIProvider {
-  name = 'siliconflow';
-
-  constructor(private apiKey: string) {
-    this.client = new OpenAI({
-      apiKey: apiKey,
-      base_url: 'https://api.siliconflow.cn/v1'
-    });
-  }
-
-  async chat(messages: Message[], options: ChatOptions): Promise<ChatResponse> {
-    const response = await this.client.chat.completions.create({
-      model: options.model,
-      messages: messages as any,
-      max_tokens: options.maxTokens,
-      temperature: options.temperature,
-      response_format: options.responseFormat
-    });
-
-    const content = response.choices[0]?.message?.content || '';
-    return this.parseResponse(content);
-  }
-
-  private parseResponse(content: string): ChatResponse {
-    // 尝试解析 JSON，兼容自然语言
-    try {
-      return JSON.parse(content);
-    } catch {
-      return { content };
-    }
-  }
+class LLMClient {
+  async generateBattleLog(context: BattleContext): Promise<BattleResponse>
+  async generateJudgeVerdict(context: JudgeContext, action: any): Promise<JudgeVerdict>
+  async generateClarification(context: ClarificationContext): Promise<ClarificationResult>
 }
 ```
 
-### 5.3 导演模式实现
+### 4.2 Prompt 构建器
 
 ```typescript
-// src/core/ai/Director.ts
-import { GoogleGenerativeAI } from '@google/generative-ai';
+// 角色对话 Prompt
+export function buildCharacterPrompt(context: BattleContext): string
 
-export class DirectorProvider implements AIProvider {
-  name = 'gemini';
+// 裁判 Prompt
+export function buildJudgePrompt(context: JudgeContext, characterAction: any): string
 
-  constructor(private apiKey: string) {
-    this.client = new GoogleGenerativeAI(apiKey);
-  }
+// 预审法官 Prompt
+export function buildPreTrialJudgePrompt(userInput: string, context: PreTrialJudgeContext): string
 
-  async chat(messages: Message[], options: ChatOptions): Promise<ChatResponse> {
-    // 合并所有角色上下文，统一调用
-    const combinedPrompt = this.combineMessages(messages);
-    const model = this.client.getGenerativeModel({ model: options.model });
+// 战报 Prompt
+export function buildReporterPrompt(recentLogs: BattleLog[], type: 'PERIODIC' | 'FINAL'): string
 
-    const result = await model.generateContent(combinedPrompt);
-    const content = result.response.text();
+// Zog 对话 Prompt
+export function buildZogChatPrompt(level: number): string
+```
 
-    return this.parseResponse(content);
-  }
+### 4.3 JSON 解析器
 
-  private combineMessages(messages: Message[]): string {
-    // 将多角色对话合并为单次调用
-    return messages.map(m => `[${m.role}]: ${m.content}`).join('\n');
-  }
+```typescript
+// src/core/llm/jsonParser.ts
+export function safeParseJSON<T>(content: string): ParseResult<T>
+export function parseBattleLogResponse(content: string): BattleResponse
+export function parseJudgeVerdict(content: string): JudgeVerdict
+```
 
-  private parseResponse(content: string): ChatResponse {
-    // 导演模式返回 JSON 数组格式
-    try {
-      const parsed = JSON.parse(content);
-      return Array.isArray(parsed) ? parsed[0] : parsed;
-    } catch {
-      return { content };
-    }
-  }
+---
+
+## 5. 战斗系统核心模块
+
+### 5.1 战斗引擎
+
+```typescript
+// src/core/game-loop/battleEngine.ts
+
+// 主函数
+export async function fetchTurnData(): Promise<BattleResponse>
+
+// 辅助函数
+export function findAliveTargets(entities: BattleEntity[], excludeId: string): BattleEntity[]
+export function toLLMSpeaker(entity: BattleEntity): any
+export function toLLMTargets(entities: BattleEntity[]): any
+export function buildBattleContextWithoutJudge(): BattleContext
+export function buildJudgeContext(): JudgeContext
+```
+
+### 5.2 战斗状态管理
+
+```typescript
+// src/features/battle/battleSlice.ts
+
+interface BattleSlice {
+  entities: BattleEntity[];
+  currentSpeakerId: string | null;
+  currentSpeakerIndex: number;
+  turnOrder: string[];
+  roundCount: number;
+  battleStatus: BattleStatus;
+  godCommandQueue: GodCommand[];
+
+  applyTurnResult: (response: BattleResponse) => void;
+  nextTurn: () => void;
+  addGodCommand: (content: string) => void;
+  applyBuff: (entityId: string, buff: Buff) => void;
+  tickBuffs: () => void;
+}
+```
+
+### 5.3 备战状态管理
+
+```typescript
+// src/features/battle/preparationSlice.ts
+
+interface PreparationState {
+  currentPhase: PreparationPhase;
+  selectedScenario: BattleScenario | null;
+  selectedActors: BattleEntity[];
+  actorInjections: Record<string, string>;
+  paidInjections: Record<string, boolean>;
+  selectedMutation: BattleMutation | null;
+  isMutationPaid: boolean;
 }
 ```
 
 ---
 
-## 6. API Key 管理
+## 6. Zog 系统核心模块
 
-### 6.1 加密/解密
+### 6.1 Zog 剧本生成
 
 ```typescript
-// src/core/utils/crypto.ts
-export function encryptKey(key: string): string {
-  return btoa(key); // Base64 编码
+// src/features/zog/zogSlice.ts
+
+interface ZogSessionScript {
+  offlineSummary: string;
+  scavengeLoot: {
+    gold: number;
+    item?: string;
+    text: string;
+  };
+  fridgeLines: string[];
+  radioLines: string[];
+  sofaLines: string[];
 }
 
-export function decryptKey(encoded: string): string {
-  return atob(encoded); // Base64 解码
+generateDailyScript: async () => {
+  const level = get().level;
+  const systemPrompt = buildZogScriptPrompt(level);
+  const content = await fetchAICompletion([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: '请生成今天的生活剧本。' },
+  ], 'zog');
+
+  const result = safeParseJSON<ZogScriptResponse>(content);
+  // ...
 }
-
-// 存储
-localStorage.setItem('api_key', encryptKey(userKey));
-
-// 读取
-const apiKey = decryptKey(localStorage.getItem('api_key'));
 ```
 
-### 6.2 安全建议
+### 6.2 经验系统
+
+```typescript
+// 10 级经验阈值
+const EXP_THRESHOLDS = [0, 20, 70, 170, 370, 770, 1570, 3170, 6370, 16369];
+
+// 等级计算
+function getLevelFromExp(exp: number): number {
+  return EXP_THRESHOLDS.reduce((lv, threshold, idx) =>
+    exp >= threshold ? idx + 1 : lv, 1
+  );
+}
+
+// 5 阶段性格映射
+function getStageFromLevel(level: number): number {
+  return Math.ceil(level / 2); // 1-2→1, 3-4→2, ..., 9-10→5
+}
+```
+
+---
+
+## 7. API Key 管理
+
+### 7.1 存储方式
+
+```typescript
+// 使用 Zustand 存储，持久化到 localStorage
+apiConfig: {
+  provider: 'siliconflow' | 'deepseek' | 'openai' | 'claude';
+  apiKey: string;
+  model: string;
+}
+```
+
+### 7.2 安全建议
 
 | 措施 | 说明 |
 |------|------|
@@ -487,41 +444,60 @@ const apiKey = decryptKey(localStorage.getItem('api_key'));
 
 ---
 
-## 7. 数据初始化
+## 8. 目录结构
 
-```typescript
-// src/core/db/init.ts
-export async function initDatabase() {
-  const defaultData: GameData = {
-    player: {
-      id: crypto.randomUUID(),
-      gold: 0,
-      keyboardLevel: 1,
-      crtLevel: 1,
-      inventory: [],
-      statistics: {
-        totalWatchTime: 0,
-        totalInterventions: 0,
-        battlesWon: 0,
-        agentsSupported: 0
-      },
-      createdAt: Date.now(),
-      updatedAt: Date.now()
-    },
-    zog: {
-      affection: 0,
-      unlockedExpressions: [],
-      unlockedActions: [],
-      walkHistory: []
-    },
-    settings: {
-      volume: 0.5,
-      language: 'zh-CN',
-      apiProviders: {}
-    },
-    battleHistory: []
-  };
-
-  return defaultData;
-}
+```
+src/
+├── core/
+│   ├── constants/
+│   │   └── index.ts          # 游戏常量配置
+│   ├── storage/
+│   │   └── GameStorageAdapter.ts # IndexedDB 适配器
+│   ├── game-loop/
+│   │   ├── battleEngine.ts   # 战斗引擎
+│   │   └── reporter.ts       # 战报生成器
+│   ├── llm/
+│   │   ├── client.ts         # LLM 客户端
+│   │   ├── fetchCompletion.ts
+│   │   ├── jsonParser.ts
+│   │   ├── characterPrompt.ts
+│   │   ├── judgePrompt.ts
+│   │   ├── preTrialJudgePrompt.ts
+│   │   ├── reporterPrompt.ts
+│   │   ├── zogPrompt.ts       # Zog Prompt
+│   │   └── types.ts
+│   └── types/
+│       └── index.ts
+├── features/
+│   ├── zog/
+│   │   ├── zogSlice.ts       # Zog 状态管理
+│   │   ├── types.ts          # Zog 类型定义
+│   │   └── components/       # Zog 组件
+│   ├── battle/
+│   │   ├── battleSlice.ts    # 战斗状态管理
+│   │   ├── preparationSlice.ts
+│   │   ├── mockData.ts
+│   │   ├── types.ts
+│   │   └── components/
+│   ├── meta/
+│   │   ├── metaSlice.ts      # 演员数据
+│   │   └── components/
+│   └── settings/
+│       └── ...
+├── stores/
+│   └── index.ts              # 主 Store
+├── hooks/
+│   └── useIdleIncome.ts      # 挂机收益
+├── components/
+│   ├── common/
+│   │   └── CRTOverlay.tsx
+│   └── ui/
+│       ├── StarRadio.tsx
+│       └── Typewriter.tsx
+└── pages/
+    ├── HubView.tsx
+    ├── ShopView.tsx
+    ├── InventoryView.tsx
+    ├── ArenaView.tsx
+    └── AgentDashboard.tsx
 ```

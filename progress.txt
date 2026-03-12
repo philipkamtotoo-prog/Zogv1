@@ -1,5 +1,93 @@
 # Alien TV (Zog) - Project Progress
 
+## 2026-02-24 - Phase 8: Gold Economy System
+
+### Completed Tasks
+- [x] Step 1: Update GAME_CONFIG constants + type definitions
+  - [x] Add KEYBOARD_LEVEL_CONFIG (levels 1-9)
+  - [x] Add economy constants: GOD_COMMAND_COST_PER_CHAR, HP_POTION_COST, BETTING_ODDS, etc.
+- [x] Step 2: PlayerSlice with persistence + keyboard upgrade logic
+  - [x] Add Zustand persist middleware for gold, keyboardLevel, crtLevel
+  - [x] Add getter functions: getUpgradeCost, getMaxChars, getKeyboardConfig
+- [x] Step 3: BattleEntity.stats + JudgeVerdict.effectType
+  - [x] Add BattleEntityStats interface (damageDealt, damageTaken, healingReceived)
+  - [x] Add EffectType to JudgeVerdict
+  - [x] Sync mockData.ts with stats initial values
+- [x] Step 4: battleSlice economy actions
+  - [x] Add healEntity action
+  - [x] Add buyAndUseHpPotion (with pre-check to prevent black hole bug)
+  - [x] Add damageEntity stats tracking
+  - [x] Add startSettlement gold logic (base reward + betting)
+- [x] Step 5: UI - Header gold display + keyboard input area
+  - [x] Add gold display in header
+  - [x] Add keyboard status bar (level, maxChars, cost per char)
+  - [x] Add keyboard upgrade button
+- [x] Step 6: UI - EntityCard HP potion button
+  - [x] Add "💉 投喂" button (100G)
+  - [x] Add disabled state when entity dead/full HP
+- [x] Step 7: UI - EntityCard betting button
+  - [x] Add "💰 押注" button in SETUP phase
+  - [x] Add betting logic with 1:3 odds
+- [x] Step 8: UI - Settlement fund flow
+  - [x] Display base reward (+100G)
+  - [x] Display betting result (win/lose + payout)
+  - [x] Display current gold balance
+
+### Bug Fixes During Implementation
+- [x] Fix Array.map early return bug in damageEntity (attacker's damageDealt not accumulated)
+- [x] Fix cross-store calling (must use useStore.getState().method())
+- [x] Add pre-deduction mechanism for god command costs
+- [x] Add refund logic for rejected commands (with Math.max for negative protection)
+- [x] Add defensive checks for black hole potion bug
+- [x] Add draw protection for betting (winner must exist)
+
+### Verification Status
+- [x] Gold display shows 500 initial
+- [x] Keyboard input length limit works
+- [x] Keyboard upgrade deducts gold
+- [x] HP potion heals entity
+- [x] Settlement adds gold
+- [x] Gold/level persists after refresh
+
+### Notes
+- Economy loop: Battle (earn gold) → Upgrade keyboard (spend gold) → Betting (high risk/reward)
+- Pre-deduction pattern: check → deduct → request → refund if rejected
+- Key lesson: Always use getState() for cross-store calls
+
+---
+
+## 2026-02-19 - Phase 5.1: Battle System Refactoring (Task 0)
+
+### Completed Tasks
+- [x] Task 0: Character/Judge Agent Separation
+  - [x] Create `src/core/llm/prompts.ts` - Layered prompt structure
+  - [x] Create `src/core/llm/client.ts` - normalizeResponse & validateResponse
+  - [x] Create `src/core/game-loop/battleEngine.ts` - fetchTurnData with dual agents
+- [x] v2.4 Fixes: JSON legacy fields, targetId fallback, aggressive actions
+  - [x] normalizeResponse forces damage=0, judge_comment='', effect=undefined
+  - [x] validateResponse selects lowest HP target when targetId empty
+  - [x] Layer 1 aggressive action guidelines
+- [x] v2.5 Fixes: Field hoarding, peace judge, targetId zero-tolerance
+  - [x] Add [STRICT FORBIDDEN FIELDS] negative prompt
+  - [x] Add 血腥大逃杀铁律 (Anti-Pacifist Judge Rule)
+  - [x] Strengthen targetId to require highest HP target
+- [x] Fix Pause/Resume battle functionality
+  - [x] Add prevIsPausedRef for resume detection
+
+### Next Tasks (Pending)
+- [ ] Implement Phase Briefing (every 5 rounds)
+- [ ] Implement Intervention Dock (God Prompt input)
+- [ ] Implement Like/Dislike buttons
+- [ ] Implement Phase 6: Battle Settlement
+- [ ] Test and verify battle flow end-to-end
+
+### Notes
+- Battle system uses dual-agent architecture: Character Agent + Judge Agent
+- Prompt engineering with 3 layers: Context → Task → Format Lock
+- SiliconFlow API (Qwen2.5-7B-Instruct) for both agents
+
+---
+
 ## 2026-02-17 - Phase 1: Project Setup
 
 ### Completed Tasks

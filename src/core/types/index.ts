@@ -23,7 +23,7 @@ export interface PlayerState {
   gold: number;
   keyboardLevel: number;
   crtLevel: number;
-  inventory: string[];
+  inventory: Record<string, number>;  // 通用库存：itemId -> quantity
   statistics: {
     watchTime: number;
     interventions: number;
@@ -139,3 +139,28 @@ export interface SettingsState {
     model: string;
   };
 }
+
+/**
+ * Model provider types (BYOK)
+ */
+export type ModelProvider = 'siliconflow' | 'deepseek';
+
+/**
+ * Model configuration for BYOK
+ */
+export interface ModelConfig {
+  provider: ModelProvider;
+  baseURL: string;
+  apiKey: string;
+  models: {
+    agent: string;
+    judge: string;
+    zog: string;
+    reporter: string;
+  };
+}
+
+/**
+ * Role types for AI calls
+ */
+export type AIRoleType = 'agent' | 'judge' | 'zog' | 'reporter';

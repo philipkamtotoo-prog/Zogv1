@@ -1,0 +1,4 @@
+﻿src/features/battle/battleSlice.ts(295,3): error TS2353: Object literal may only specify known properties, and 'autoMode' does not exist in type 'BattleSliceState'.
+src/features/battle/battleSlice.ts(907,29): error TS6133: 'targetId' is declared but its value is never read.
+src/features/battle/battleSlice.ts(1973,7): error TS2353: Object literal may only specify known properties, and 'timelineVersion' does not exist in type 'BattleSlice | Partial<BattleSlice> | ((state: BattleSlice) => BattleSlice | Partial<BattleSlice>)'.
+src/features/battle/components/BattleScreen.tsx(48,9): error TS6133: 'clearQueue' is declared but its value is never read.

@@ -4,31 +4,42 @@
  */
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import type {
   Agent,
   PlayerState,
-  ZogState,
   ZogActivity,
   ChatMessage,
   CombatStatus,
   BattleLog,
   AgentRuntime,
 } from '../core/types';
-import { GAME_CONFIG } from '../core/constants';
+import { GAME_CONFIG, KEYBOARD_LEVEL_CONFIG, SHOP_ITEMS, SNACK_SHOP_ITEMS } from '../core/constants';
+import { useZogStore } from '../features/zog/zogSlice';
 
 // Player Slice
 interface PlayerSlice extends PlayerState {
+  inventory: Record<string, number>;  // 通用库存：itemId -> quantity
   addGold: (amount: number, source?: string) => void;
   spendGold: (amount: number) => boolean;
-  upgradeEquipment: (type: 'keyboard' | 'crt') => void;
+  upgradeEquipment: (type: 'keyboard' | 'crt') => boolean;
+  buyItem: (itemId: string) => boolean;      // 通用购买方法
+  consumeItem: (itemId: string) => boolean;  // 通用消耗方法
+  // Getter functions (派生数据，不存储在 state 中)
+  getUpgradeCost: (level: number) => number;
+  getMaxChars: () => number;
+  getKeyboardConfig: () => { maxChars: number; upgradeCost: number };
 }
 
-// Zog Slice
-interface ZogSlice extends ZogState {
-  interact: (type: 'feed' | 'pet') => void;
+// Zog Slice (不再继承 ZogState - 经验系统已移至 useZogStore)
+interface ZogSlice {
+  currentActivity: ZogActivity;
+  focusMode: boolean;
+  chatHistory: ChatMessage[];
   setActivity: (activity: ZogActivity) => void;
   toggleFocusMode: () => void;
   addChatMessage: (message: Omit<ChatMessage, 'id' | 'timestamp'>) => void;
+  consumeSnack: (itemId: string) => boolean;
 }
 
 // Arena Draft Slice
@@ -87,52 +98,105 @@ export type GameStore = PlayerSlice &
 
 // Main Store
 export const useGameStore = create<GameStore>()(
-  subscribeWithSelector((set, get) => ({
-    // ============ Player Slice ============
-    gold: GAME_CONFIG.INITIAL_GOLD,
-    keyboardLevel: 1,
-    crtLevel: 1,
-    inventory: [],
-    statistics: { watchTime: 0, interventions: 0 },
+  subscribeWithSelector(
+    persist(
+      (set, get) => ({
+        // ============ Player Slice ============
+        gold: GAME_CONFIG.INITIAL_GOLD,
+        keyboardLevel: 1,
+        crtLevel: 1,
+        inventory: {},  // 通用库存：itemId -> quantity
+        statistics: { watchTime: 0, interventions: 0 },
 
-    addGold: (amount, _source) =>
-      set((state) => ({ gold: state.gold + amount })),
+        addGold: (amount, _source) =>
+          set((state) => ({ gold: state.gold + amount })),
 
-    spendGold: (amount) => {
-      const { gold } = get();
-      if (gold >= amount) {
-        set({ gold: gold - amount });
-        return true;
-      }
-      return false;
-    },
+        spendGold: (amount) => {
+          const { gold } = get();
+          if (gold >= amount) {
+            set({ gold: gold - amount });
+            return true;
+          }
+          return false;
+        },
 
-    upgradeEquipment: (type) => {
-      if (type === 'keyboard') {
-        set((state) => ({ keyboardLevel: state.keyboardLevel + 1 }));
-      } else {
-        set((state) => ({ crtLevel: state.crtLevel + 1 }));
-      }
-    },
+        upgradeEquipment: (type) => {
+          if (type === 'keyboard') {
+            const { keyboardLevel, gold } = get();
+            if (keyboardLevel >= GAME_CONFIG.KEYBOARD_MAX_LEVEL) return false;
 
-    // ============ Zog Slice ============
-    affection: GAME_CONFIG.INITIAL_AFFECTION,
+            const nextLevel = keyboardLevel + 1;
+            const cost = KEYBOARD_LEVEL_CONFIG[nextLevel]?.upgradeCost || 0;
+
+            if (gold >= cost) {
+              set({
+                gold: gold - cost,
+                keyboardLevel: nextLevel,
+              });
+              return true;
+            }
+            return false;
+          } else {
+            // CRT 升级逻辑（暂不处理费用）
+            set((state) => ({ crtLevel: state.crtLevel + 1 }));
+            return true;
+          }
+        },
+
+        // 通用购买道具
+        buyItem: (itemId: string) => {
+          const item = SHOP_ITEMS[itemId];
+          if (!item) return false;  // 物品不存在
+
+          const { gold, inventory } = get();
+          if (gold < item.price) return false;  // 金币不足
+
+          // 扣金币，加库存
+          set({
+            gold: gold - item.price,
+            inventory: {
+              ...inventory,
+              [itemId]: (inventory[itemId] || 0) + 1,
+            },
+          });
+          return true;
+        },
+
+        // 通用消耗道具
+        consumeItem: (itemId: string) => {
+          const { inventory } = get();
+          const currentQty = inventory[itemId] || 0;
+
+          if (currentQty <= 0) return false;  // 库存不足
+
+          set({
+            inventory: {
+              ...inventory,
+              [itemId]: currentQty - 1,
+            },
+          });
+          return true;
+        },
+
+        // Getter functions - 派生数据，不存储在 state 中
+        getUpgradeCost: (level: number) => {
+          return KEYBOARD_LEVEL_CONFIG[level + 1]?.upgradeCost || 0;
+        },
+
+        getMaxChars: () => {
+          const level = get().keyboardLevel;
+          return KEYBOARD_LEVEL_CONFIG[level]?.maxChars || 5;
+        },
+
+        getKeyboardConfig: () => {
+          const level = get().keyboardLevel;
+          return KEYBOARD_LEVEL_CONFIG[level] || { maxChars: 5, upgradeCost: 0 };
+        },
+
+    // ============ Zog Slice (已简化 - 经验系统移至 useZogStore) ============
     currentActivity: 'IDLE' as ZogActivity,
     focusMode: false,
     chatHistory: [],
-
-    interact: (type) => {
-      const bonus =
-        type === 'feed'
-          ? GAME_CONFIG.FEED_AFFECTION_BONUS
-          : GAME_CONFIG.PET_AFFECTION_BONUS;
-      set((state) => ({
-        affection: Math.min(
-          GAME_CONFIG.MAX_AFFECTION,
-          state.affection + bonus
-        ),
-      }));
-    },
 
     setActivity: (activity) => set({ currentActivity: activity }),
 
@@ -149,6 +213,37 @@ export const useGameStore = create<GameStore>()(
           },
         ],
       })),
+
+    /**
+     * 消耗零食，增加经验值
+     * 零食需要先购买入库，然后在此处消耗
+     * 经验值增加逻辑移至 useZogStore.addExp()
+     */
+    consumeSnack: (itemId: string) => {
+      const item = SNACK_SHOP_ITEMS[itemId];
+      if (!item) return false;  // 零食不存在
+
+      const { inventory } = get();
+      const currentQty = inventory[itemId] || 0;
+
+      if (currentQty <= 0) return false;  // 库存不足
+
+      // 扣库存
+      set({
+        inventory: {
+          ...inventory,
+          [itemId]: currentQty - 1,
+        },
+      });
+
+      // 调用 useZogStore 增加经验值
+      const expBonus = item.expBonus || 0;
+      if (expBonus > 0) {
+        useZogStore.getState().addExp(expBonus, 'GIFT');
+      }
+
+      return true;
+    },
 
     // ============ Arena Draft Slice ============
     draftMode: 'DIRECTOR',
@@ -217,5 +312,21 @@ export const useGameStore = create<GameStore>()(
 
     setApiConfig: (config) =>
       set((state) => ({ apiConfig: { ...state.apiConfig, ...config } })),
-  }))
-);
+    }), // close the (set, get) => ({ object
+    { // persist options
+      name: 'game-storage',
+      partialize: (state) => ({
+        // 只持久化 PlayerSlice 的数据
+        gold: state.gold,
+        inventory: state.inventory,  // 持久化整个库存对象
+        keyboardLevel: state.keyboardLevel,
+        crtLevel: state.crtLevel,
+        // ZogSlice 数据（经验系统移至 useZogStore 独立持久化）
+        currentActivity: state.currentActivity,
+        focusMode: state.focusMode,
+        chatHistory: state.chatHistory,
+      }),
+    } // close persist options
+  ) // close persist
+  ) // close subscribeWithSelector
+); // close create

@@ -1,159 +1,313 @@
-# PROJECT_MAP.md
+# 项目结构映射 (PROJECT_MAP)
 
-## 1. 系统架构概览 (System Architecture)
+## 项目概述
 
-**核心理念**: 采用 React + Zustand 进行状态管理。数据流分为 "Zog生活圈" (Living Room) 和 "星际斗兽场" (Arena) 两个主要闭环，通过 "经济系统" (Economy) 进行连接。
-
-**技术栈**:
-
-* **Frontend**: React, Tailwind CSS, Framer Motion (动画)
-* **State Management**: Zustand (切片模式/Slices Pattern)
-* **AI Integration**: Vercel AI SDK / LangChain (用于处理流式对话和 Function Calling)
-* **Storage**: IndexDB / LocalStorage (本地持久化)
+Alien TV (Zog) - 基于 LLM 的 AI 角色战斗模拟游戏。玩家管理一个 TV 频道，喂养外星宠物 Zog，观看 AI 角色在竞技场中战斗。
 
 ---
 
-## 2. Zustand Store 拆分 (Store Slices)
+## 目录结构
 
-为了保持代码的可维护性，我们将 Store 拆分为以下 5 个独立的 Slice：
-
-### 2.1. `PlayerSlice` (玩家与经济核心)
-
-*管理全局用户状态、资源与解锁进度。*
-
-* **核心字段**:
-  * `gold` (number): 金币数量。
-  * `keyboardLevel` (number): 键盘等级 (决定 Prompt 字数上限)。
-  * `crtLevel` (number): 显示器等级 (决定可视化的丰富程度)。
-  * `inventory` (array): 拥有的道具列表 (如：高级投掷物、装饰品)。
-  * `statistics` (object): 统计数据 (累计观战时长、干预成功次数)。
-* **主要 Action**:
-  * `addGold(amount, source)`: 增加金币 (记录来源用于分析)。
-  * `spendGold(amount)`: 消耗金币。
-  * `upgradeEquipment(type)`: 升级键盘或显示器。
-
-### 2.2. `ZogSlice` (陪伴与生活系统)
-
-*管理 Zog 的行为状态机与好感度。*
-
-* **核心字段**:
-  * `affection` (number): 好感度数值 (0-100)。
-  * `currentActivity` (enum): 当前状态 ('IDLE', 'SLEEP', 'WORK', 'WALK')。
-  * `focusMode` (boolean): 是否开启专注模式。
-  * `walkState` (object):
-    * `startTime` (timestamp): 出门时间。
-    * `expectedReturnTime` (timestamp): 预计回家时间。
-    * `pendingRewards` (object): 待领取的照片或日记。
-  * `chatHistory` (array): 与 Zog 的闲聊记录。
-* **主要 Action**:
-  * `interact(type)`: 喂食、摸头 (增加好感)。
-  * `startWalk()` / `completeWalk()`: 开始/结束外出。
-  * `toggleFocusMode()`: 切换专注状态。
-
-### 2.3. `ArenaDraftSlice` (备战与配置)
-
-*管理战斗开始前的抽卡、注入与下注。*
-
-* **核心字段**:
-  * `draftMode` (enum): 'DIRECTOR' (导演/免费) | 'REALTIME' (极客/API Key)。
-  * `availableAgents` (array): 当前抽到的 5 张角色卡 (暂存区)。
-  * `selectedScenario` (string): 当前选择的剧本 ID。
-  * `activeMutations` (array): 生效的全局变异 (如 "全员结巴")。
-  * `bettingSlip` (object): 下注单 (目标 Agent ID, 金额, 赔率)。
-  * `agentConfigs` (map): 最终确定的 5 个 Agent 数据：
-    * `id`: 唯一标识。
-    * `baseStats`: { hp, atk, luck }。
-    * `userInjection`: 用户输入的 Prompt 字符串。
-* **主要 Action**:
-  * `rerollAgents()`: 重新抽取角色 (消耗金币)。
-  * `injectPrompt(agentId, prompt)`: 注入用户指令。
-  * `placeBet(agentId, amount)`: 下注。
-
-### 2.4. `CombatSlice` (战斗运行时)
-
-*管理战斗过程中的实时数据流、日志与干预。*
-
-* **核心字段**:
-  * `combatStatus` (enum): 'PREPARING', 'FIGHTING', 'PAUSED', 'ENDED'。
-  * `roundCount` (number): 当前回合数。
-  * `agentsRuntime` (map): 战斗中的 Agent 实时状态 (当前 HP, Buffs, 是否存活)。
-  * `battleLogs` (array): 战斗日志流 (用于打字机显示)。
-    * `speakerId`: 发言者。
-    * `content`: 对话内容。
-    * `action`: 动作描述。
-    * `timestamp`: 时间。
-  * `godPromptQueue` (array): 待处理的用户干预指令。
-  * `radioContent` (string): 当前播放的填场段子 (当 AI 生成延迟时显示)。
-* **主要 Action**:
-  * `appendLog(log)`: 写入新的对话。
-  * `applyDamage(targetId, amount)`: 扣血逻辑。
-  * `submitIntervention(prompt)`: 提交上帝捣乱指令。
-
-### 2.5. `SettingsSlice` (系统配置)
-
-* **核心字段**:
-  * `apiConfig` (object): { provider, apiKey, model }。
-  * `volume` (number): 音量。
-  * `language` (string): 界面语言。
+```
+ZogV1/
+├── src/                      # 源代码根目录
+│   ├── App.tsx              # 应用入口，路由配置
+│   ├── main.tsx             # React 入口点
+│   ├── vite-env.d.ts        # Vite 类型定义
+│   ├── pages/               # 页面组件
+│   ├── features/            # 功能模块
+│   ├── core/                # 核心工具
+│   ├── stores/              # 状态管理
+│   ├── hooks/               # 自定义 Hooks
+│   ├── components/          # 公共组件
+│   └── styles/              # 全局样式
+│
+├── doc/                     # 项目文档
+├── public/                  # 静态资源
+├── index.html               # HTML 入口
+├── package.json             # 项目配置
+├── tsconfig.json            # TypeScript 配置
+├── vite.config.ts           # Vite 配置
+└── tailwind.config.js       # Tailwind 配置
+```
 
 ---
 
-## 3. 组件规划 (Component Architecture)
+## 页面组件 (src/pages/)
 
-### 3.1. Layout & Common
-
-* `AppContainer`: 主容器，负责 CRT 滤镜效果叠加。
-* `Navigation`: 顶部/底部导航 (切换客厅/电视)。
-* `CoinWidget`: 金币余额展示组件 (带动画)。
-
-### 3.2. Scene: Living Room (客厅)
-
-* `RoomBackground`: 交互式背景 (点击区域)。
-* `ZogAvatar`: Zog 的 Live2D 或帧动画组件 (根据 `currentActivity` 切换动画)。
-* `ApplianceTrigger`: 互动物品 (冰箱、收音机、沙发)。
-* `ChatSidebar`: 侧边栏聊天窗口 (MessageList, InputBox)。
-* `WalkStatusPanel`: 外出倒计时面板。
-
-### 3.3. Scene: The Arena (电视机)
-
-* **Phase 1: Setup (备战)**
-  * `AgentDraftCard`: 角色卡片 (包含立绘、数值条、注入输入框)。
-  * `MutationSelector`: 变异三选一模态框。
-  * `ScenarioPicker`: 场景选择器。
-  * `BettingPanel`: 下注控制台。
-* **Phase 2: Combat (战斗)**
-  * `TVFrame`: 电视机外框装饰。
-  * `BattleScreen`: 绿字终端显示区域 (TypewriterEffect)。
-  * `AgentStatusGrid`: 5 个角色的实时状态栏 (血条、头像状态)。
-  * `InterventionDock`: 底部常驻栏 (上帝 Prompt 输入框、投掷物快捷键)。
-  * `RadioTicker`: 底部滚动新闻条 (填充等待时间)。
-* **Phase 3: Settlement (结算)**
-  * `BattleReportCard`: 战报展示 (AI 生成的简笔画 + 总结)。
-  * `RewardAnimation`: 金币结算动画。
+| 文件 | 路由 | 描述 |
+|------|------|------|
+| [SplashScreen.tsx](src/pages/SplashScreen.tsx) | `/` | 启动页，2秒后自动跳转 |
+| [HubView.tsx](src/pages/HubView.tsx) | `/hub` | 客厅主场景 |
+| [ArenaView.tsx](src/pages/ArenaView.tsx) | `/arena` | 战斗竞技场 |
+| [ShopView.tsx](src/pages/ShopView.tsx) | `/shop` | 商店页面 |
+| [InventoryView.tsx](src/pages/InventoryView.tsx) | `/inventory` | 背包页面 |
+| [AgentDashboard.tsx](src/pages/AgentDashboard.tsx) | `/agent` | 演员管理面板 |
 
 ---
 
-## 4. 核心逻辑流 (Core Logic Flows)
+## 功能模块 (src/features/)
 
-### 4.1. 战斗循环 (The Combat Loop)
+### Zog 模块 (src/features/zog/)
 
-1. **Init**: `CombatSlice` 从 `ArenaDraftSlice` 读取配置，初始化 `agentsRuntime`。
-2. **Turn**:
-   * 前端调用 LLM API，发送完整 Context (System Prompt + History + User Intervention)。
-   * `RadioSlice` 开始播放填充段子。
-   * 接收到 LLM 响应 -> 停止 Radio -> 解析响应 (JSON/Regex) -> 提取对白与数值变化。
-   * 更新 `CombatSlice` (扣血、Log)。
-3. **Check**: 检查是否有 Agent HP <= 0 或只剩一人 -> 触发 `Settlement`。
+| 文件 | 描述 |
+|------|------|
+| [zogSlice.ts](src/features/zog/zogSlice.ts) | Zog 状态管理 (独立 Zustand Store) |
+| [types.ts](src/features/zog/types.ts) | Zog 类型定义 |
 
-### 4.2. 上帝干预 (God Prompt)
+#### Zog 组件 (src/features/zog/components/)
 
-1. 用户在 `InterventionDock` 输入文本。
-2. 检查 `PlayerSlice.keyboardLevel` 是否允许该长度。
-3. 前端将 Prompt 包装为 `[System Event: Users throws piano at Agent 3]`。
-4. 推入 `CombatSlice.godPromptQueue`。
-5. 下一轮 LLM 请求时，强制插入该 Event 到 Context 末尾。
+| 文件 | 描述 |
+|------|------|
+| [ZogRoom.tsx](src/features/zog/components/ZogRoom.tsx) | 客厅可视化组件 |
+| [ZogChatWindow.tsx](src/features/zog/components/ZogChatWindow.tsx) | 聊天窗口组件 |
 
-### 4.3. 经济挂机 (Passive Income)
+### 战斗模块 (src/features/battle/)
 
-1. `useEffect` 监听 `CombatSlice.combatStatus`。
-2. 若状态为 'FIGHTING'，设置 `setInterval` 每秒调用 `PlayerSlice.addGold(1)`。
+| 文件 | 描述 |
+|------|------|
+| [battleSlice.ts](src/features/battle/battleSlice.ts) | 战斗状态管理 (Zustand) |
+| [preparationSlice.ts](src/features/battle/preparationSlice.ts) | 备战状态管理 |
+| [types.ts](src/features/battle/types.ts) | 战斗类型定义 |
+| [mockData.ts](src/features/battle/mockData.ts) | 模拟数据 |
+
+#### 战斗组件 (src/features/battle/components/)
+
+| 文件 | 描述 |
+|------|------|
+| [BattleScreen.tsx](src/features/battle/components/BattleScreen.tsx) | 战斗主界面 |
+| [PreparationWizard.tsx](src/features/battle/components/PreparationWizard.tsx) | 备战向导 |
+| [EntityCard.tsx](src/features/battle/components/EntityCard.tsx) | 角色卡片 |
+| [LogEntry.tsx](src/features/battle/components/LogEntry.tsx) | 战斗日志条目 |
+| [IntentClarification.tsx](src/features/battle/components/IntentClarification.tsx) | 意图clarification |
+| [PeriodicBriefingCard.tsx](src/features/battle/components/PeriodicBriefingCard.tsx) | 周期性简报 |
+| [FinalReportCard.tsx](src/features/battle/components/FinalReportCard.tsx) | 战后报告卡片 |
+| [TacticalBar.tsx](src/features/battle/components/TacticalBar.tsx) | 战术操作栏 |
+
+### 元数据模块 (src/features/meta/)
+
+| 文件 | 描述 |
+|------|------|
+| [metaSlice.ts](src/features/meta/metaSlice.ts) | 演员持久化数据管理 |
+| [types.ts](src/features/meta/types.ts) | 演员类型定义 |
+
+#### 元数据组件 (src/features/meta/components/)
+
+| 文件 | 描述 |
+|------|------|
+| [AgentDashboard.tsx](src/features/meta/components/AgentDashboard.tsx) | 演员仪表盘 |
+| [ActorDetailModal.tsx](src/features/meta/components/ActorDetailModal.tsx) | 演员详情弹窗 |
+
+### 商店模块 (src/features/shop/)
+
+| 文件 | 描述 |
+|------|------|
+| [components/ActorPayModal.tsx](src/features/shop/components/ActorPayModal.tsx) | 演员薪资弹窗 |
+
+### 设置模块 (src/features/settings/)
+
+| 文件 | 描述 |
+|------|------|
+| [modelConfigSlice.ts](src/features/settings/modelConfigSlice.ts) | LLM 模型配置 |
+| [components/ModelConfigModal.tsx](src/features/settings/components/ModelConfigModal.tsx) | 配置弹窗 |
+
+---
+
+## 核心工具 (src/core/)
+
+### 常量 (src/core/constants/)
+
+| 文件 | 描述 |
+|------|------|
+| [index.ts](src/core/constants/index.ts) | 游戏配置常量 |
+
+#### 常量内容
+
+- **COLORS**: 颜色系统 (void, card, CRT, text, accents)
+- **ROUTES**: 路由映射
+- **KEYBOARD_LEVEL_CONFIG**: 键盘等级配置
+- **GAME_CONFIG**: 游戏数值配置
+- **SHOP_ITEMS**: 商店物品配置
+- **SNACK_SHOP_ITEMS**: 零食物品配置
+- **STATIC_ACTORS**: 演员静态数据
+
+### 类型 (src/core/types/)
+
+| 文件 | 描述 |
+|------|------|
+| [index.ts](src/core/types/index.ts) | 全局类型定义 |
+
+#### 主要类型
+
+- `Agent`: 演员类型
+- `PlayerState`: 玩家状态
+- `ZogState`: Zog 状态
+- `CombatStatus`: 战斗状态
+- `BattleLog`: 战斗日志
+- `Scenario`: 战斗场景
+- `Mutation`: 战斗变异
+- `ModelConfig`: 模型配置
+
+### LLM 集成 (src/core/llm/)
+
+| 文件 | 描述 |
+|------|------|
+| [client.ts](src/core/llm/client.ts) | LLM 客户端单例 |
+| [fetchCompletion.ts](src/core/llm/fetchCompletion.ts) | API 请求封装 |
+| [types.ts](src/core/llm/types.ts) | LLM 类型定义 |
+| [jsonParser.ts](src/core/llm/jsonParser.ts) | JSON 解析器 |
+| [characterPrompt.ts](src/core/llm/characterPrompt.ts) | 角色提示词 |
+| [judgePrompt.ts](src/core/llm/judgePrompt.ts) | 裁判提示词 |
+| [preTrialJudgePrompt.ts](src/core/llm/preTrialJudgePrompt.ts) | 赛前裁判提示词 |
+| [reporterPrompt.ts](src/core/llm/reporterPrompt.ts) | 战报提示词 |
+| [zogPrompt.ts](src/core/llm/zogPrompt.ts) | Zog 提示词 |
+| [test-client.ts](src/core/llm/test-client.ts) | 测试工具 |
+
+### 游戏循环 (src/core/game-loop/)
+
+| 文件 | 描述 |
+|------|------|
+| [battleEngine.ts](src/core/game-loop/battleEngine.ts) | 战斗引擎 |
+| [reporter.ts](src/core/game-loop/reporter.ts) | 战报生成器 |
+
+### 场景系统 (src/core/scenes/)
+
+| 文件 | 描述 |
+|------|------|
+| [SceneManager.ts](src/core/scenes/SceneManager.ts) | 场景管理器 |
+| [types.ts](src/core/scenes/types.ts) | 场景类型 |
+
+#### 支持场景
+
+- `tiktok_battle`: TikTok 流量战
+- `island_survival`: 荒岛大逃杀
+- `casino_night`: 星际赌场
+
+### 存储系统 (src/core/storage/)
+
+| 文件 | 描述 |
+|------|------|
+| [GameStorageAdapter.ts](src/core/storage/GameStorageAdapter.ts) | IndexedDB 存储适配器 |
+
+---
+
+## 状态管理 (src/stores/)
+
+| 文件 | 描述 |
+|------|------|
+| [index.ts](src/stores/index.ts) | 主状态存储 (Zustand) |
+
+#### Slice 类型
+
+- **PlayerSlice**: 金币、库存、装备升级
+- **ZogSlice**: 好感度、活动、聊天历史
+- **ArenaDraftSlice**: 选秀模式、可用演员、场景
+- **CombatSlice**: 战斗状态、回合、战斗日志
+- **SettingsSlice**: 音量、语言、API 配置
+
+#### 独立 Zog Store
+
+- **useZogStore**: Zog 专属状态管理 (持久化 key: `zog-storage`)
+
+---
+
+## Hooks (src/hooks/)
+
+| 文件 | 描述 |
+|------|------|
+| [useIdleIncome.ts](src/hooks/useIdleIncome.ts) | 挂机收益 Hook |
+
+---
+
+## 公共组件 (src/components/)
+
+| 文件 | 描述 |
+|------|------|
+| [CRTOverlay.tsx](src/components/common/CRTOverlay.tsx) | CRT 电视效果覆盖层 |
+| [StarRadio.tsx](src/components/ui/StarRadio.tsx) | 星球电台组件 |
+| [Typewriter.tsx](src/components/ui/Typewriter.tsx) | 打字机效果组件 |
+
+---
+
+## 数据流
+
+```
+App.tsx (Router)
+  │
+  ├── SplashScreen → HubView
+  │     │
+  │     ├── ShopView (商店页面)
+  │     ├── InventoryView (背包页面)
+  │     ├── ZogRoom (Zog 可视化)
+  │     │     ├── 剧本系统 (generateDailyScript)
+  │     │     ├── 聊天窗口 (ZogChatWindow)
+  │     │     └── 捡垃圾 (startScavenge)
+  │     │
+  │     ├── AgentDashboard (演员管理)
+  │     └── Idle Income Hook (自动金币)
+  │
+  └── ArenaView
+        │
+        ├── PreparationWizard
+        │     ├── SELECT_CHANNEL (选择场景)
+        │     ├── DRAW_ACTORS (抽取演员)
+        │     ├── PROGRAM_SETUP (注入指令)
+        │     └── READY (准备开始)
+        │
+        └── BattleScreen (FIGHTING)
+              │
+              ├── battleEngine.ts → llmClient
+              │
+              ├── 场景特定规则
+              │
+              └── Settlement (战后结算)
+```
+
+---
+
+## 路由配置
+
+| 路径 | 组件 | 描述 |
+|------|------|------|
+| `/` | SplashScreen | 启动页 |
+| `/hub` | HubView | 客厅 |
+| `/shop` | ShopView | 商店 |
+| `/inventory` | InventoryView | 背包 |
+| `/arena` | ArenaView | 竞技场 |
+| `/agent` | AgentDashboard | 演员面板 |
+| `/settings` | ModelConfigModal | 设置 (弹窗) |
+
+---
+
+## 持久化存储
+
+- **IndexedDB**: 通过 GameStorageAdapter 适配器
+- **Zustand Persist Middleware**: 自动状态持久化
+
+### 持久化数据
+
+| Storage Key | 数据 |
+|-------------|------|
+| `game-storage` | 玩家金币、库存、键盘等级、好感度 |
+| `zog-storage` | Zog 经验、等级、剧本、聊天历史 |
+| `meta-storage` | 演员数据 |
+| `settings-storage` | API 配置 |
+
+---
+
+## 开发规范
+
+### 代码风格
+
+- 使用 TypeScript 严格模式
+- 组件使用函数式组件 + Hooks
+- 状态管理使用 Zustand
+- 样式使用 Tailwind CSS
+- AI 交互遵循"数值硬编码"原则
+
+### 核心原则
+
+1. **数值逻辑硬编码**: 所有游戏机制数值计算必须用 TypeScript，避免 LLM 幻觉
+2. **LLM 只负责叙事**: LLM 输出自然语言，数值由前端/后端计算
+3. **经济系统保护**: 任何绕过游戏机制的路径必须被拦截
+4. **类型安全**: 使用 TypeScript 严格类型定义

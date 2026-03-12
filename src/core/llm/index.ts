@@ -3,5 +3,7 @@
  * @module core/llm
  */
 export * from './types';
-export * from './prompts';
+export * from './characterPrompt';
+export * from './judgePrompt';
 export * from './client';
+export * from './fetchCompletion';

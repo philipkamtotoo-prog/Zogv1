@@ -6,64 +6,55 @@
 
 | 技术 | 版本 | 用途 |
 |------|------|------|
-| React | 19.x | UI 框架 |
+| React | 18.x | UI 框架 |
 | TypeScript | 5.x | 类型安全 |
 | Vite | 6.x | 构建工具 |
 | Tailwind CSS | 4.x | 样式方案 |
 | Zustand | 5.x | 状态管理 |
-| React Router | 7.x | 路由管理 |
-| Framer Motion | 11.x | 动画库 |
-| Spine Runtime | - | 骨骼动画 |
+| React Router | 6.x | 路由管理 |
+| idb-keyval | - | IndexedDB 封装 |
+
+> **注意**: 原计划中的 Framer Motion 未使用，改用纯 CSS 动画。
 
 ---
 
 ## 2. AI 服务
 
-### 2.1 硅基流动 API (SiliconFlow)
-
-**接入方式**：OpenAI 兼容格式
+### 2.1 自定义 LLM 客户端
 
 ```typescript
-import OpenAI from 'openai';
+// src/core/llm/client.ts
 
-const client = new OpenAI({
-  apiKey: btoaDecrypt(userApiKey), // Base64 解密
-  base_url: 'https://api.siliconflow.cn/v1'
-});
+class LLMClient {
+  private provider: 'siliconflow' | 'deepseek';
+  private apiKey: string;
+  private model: string;
 
-// 请求示例
-const response = await client.chat.completions.create({
-  model: 'deepseek-chat',
-  messages: [...],
-  response_format: { type: 'json_object' }
-});
+  async generateBattleLog(context: BattleContext): Promise<BattleResponse>
+  async generateJudgeVerdict(context: JudgeContext, action: any): Promise<JudgeVerdict>
+  async generateClarification(context: ClarificationContext): Promise<ClarificationResult>
+  async generatePeriodicBriefing(logs: BattleLog[]): Promise<PeriodicBriefing>
+  async generateFinalReport(survivors: BattleEntity[]): Promise<FinalReport>
+}
 ```
 
-### 2.2 导演模式 (Gemini Flash)
+### 2.2 API 提供商配置
 
 ```typescript
-// 使用 Google Generative AI SDK
-import { GoogleGenerativeAI } from '@google/generative-ai';
+// 支持的 AI 提供商
+type AIProvider = 'siliconflow' | 'deepseek' | 'openai' | 'claude';
 
-const genAI = new GoogleGenerativeAI(geminiApiKey);
-const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-```
-
-### 2.3 AI 服务接口抽象
-
-```typescript
-// src/core/ai/AIService.ts
-interface AIProvider {
-  name: 'siliconflow' | 'gemini' | 'openai' | 'claude';
-  chat(messages: Message[]): Promise<ChatResponse>;
+// 按角色区分模型配置
+interface ModelConfig {
+  provider: AIProvider;
+  apiKey: string;
+  characterModel: string;    // 角色对话模型
+  judgeModel: string;        // 裁判模型
+  reporterModel: string;      // 战报模型
+  zogModel: string;          // Zog 对话模型
 }
 
-interface ChatResponse {
-  content: string;
-  action?: string;
-  damage?: number;
-  deltaHp?: Record<string, number>;
-}
+// 存储在 src/features/settings/modelConfigSlice.ts
 ```
 
 ---
@@ -75,64 +66,42 @@ interface ChatResponse {
 | 层级 | 技术 | 数据类型 |
 |------|------|----------|
 | 运行时状态 | Zustand Store | 游戏进行中的临时状态 |
-| 用户设置 | Zustand + Persist | API Key、音量、语言 |
-| 持久数据 | LowDB (JSON) | 金币、道具、解锁进度 |
-| 静态资源 | JSON 文件 | 角色卡库、收音机段子 |
+| 持久数据 | Zustand Persist + IndexedDB | 金币、道具、解锁进度 |
+| 静态配置 | TypeScript 常量 | 角色卡库、游戏配置 |
 
-### 3.2 API Key 安全
+> **注意**: 使用 Zustand Persist 中间件将状态持久化到 IndexedDB（通过 GameStorageAdapter）。
 
-```typescript
-// 加密
-const encryptKey = (key: string): string => {
-  return btoa(key); // Base64 编码
-};
-
-// 解密
-const decryptKey = (encoded: string): string => {
-  return atob(encoded); // Base64 解码
-};
-
-// 存储
-localStorage.setItem('api_key', encryptKey(userKey));
-
-// 使用
-const apiKey = decryptKey(localStorage.getItem('api_key'));
-```
-
-### 3.3 LowDB 结构
+### 3.2 持久化配置
 
 ```typescript
-// src/core/db/db.ts
-import { Low } from 'lowdb';
-import { JSONFile } from 'lowdb/node';
-import { fileURLToPath } from 'url';
+// src/stores/index.ts
 
-interface GameData {
-  player: {
-    gold: number;
-    keyboardLevel: number;
-    crtLevel: number;
-    inventory: string[];
-    statistics: {
-      watchTime: number;
-      interventions: number;
-    };
-  };
-  zog: {
-    affection: number;
-    unlockedExpressions: string[];
-  };
-  settings: {
-    volume: number;
-    language: string;
-    apiKeys: Record<string, string>;
-  };
-}
-
-// 预留 SQL Schema（后续迁移）
-// CREATE TABLE players (id TEXT PRIMARY KEY, gold INTEGER, ...);
-// CREATE TABLE agents (id TEXT, player_id TEXT, config TEXT, ...);
+persist(
+  (set, get) => ({
+    // ...slice implementations
+  }),
+  {
+    name: 'game-storage',
+    storage: createJSONStorage(() => GameStorageAdapter),
+    partialize: (state) => ({
+      gold: state.gold,
+      inventory: state.inventory,
+      keyboardLevel: state.keyboardLevel,
+      crtLevel: state.crtLevel,
+      affection: state.affection,
+    }),
+  }
+)
 ```
+
+### 3.3 多存储分离
+
+| Storage Key | 数据 | 适配器 |
+|-------------|------|--------|
+| `game-storage` | 玩家金币、库存、键盘等级 | GameStorageAdapter |
+| `zog-storage` | Zog 经验、等级、剧本、聊天 | GameStorageAdapter |
+| `meta-storage` | 演员数据 | GameStorageAdapter |
+| `settings-storage` | API 配置 | GameStorageAdapter |
 
 ---
 
@@ -140,101 +109,93 @@ interface GameData {
 
 ```
 src/
-├── assets/                    # 静态资源
-│   ├── fonts/               # 字体文件
-│   ├── images/              # 图片资源
-│   └── spine/               # Spine 动画文件
-│       ├── zog/             # Zog 动画
-│       │   ├── zog.json
-│       │   ├── zog.atlas
-│       │   └── zog.png
-│       └── effects/          # 特效动画
+├── core/
+│   ├── constants/
+│   │   └── index.ts              # 游戏常量、颜色配置
+│   │
+│   ├── types/
+│   │   └── index.ts              # 核心类型定义
+│   │
+│   ├── storage/
+│   │   └── GameStorageAdapter.ts  # IndexedDB 适配器
+│   │
+│   ├── game-loop/
+│   │   ├── battleEngine.ts       # 战斗引擎
+│   │   └── reporter.ts           # 战报生成器
+│   │
+│   ├── llm/                      # LLM 客户端模块
+│   │   ├── client.ts             # 主客户端
+│   │   ├── fetchCompletion.ts    # API 请求封装
+│   │   ├── jsonParser.ts         # JSON 解析
+│   │   ├── characterPrompt.ts    # 角色 Prompt
+│   │   ├── judgePrompt.ts        # 裁判 Prompt
+│   │   ├── preTrialJudgePrompt.ts # 预审法官 Prompt
+│   │   ├── reporterPrompt.ts     # 战报 Prompt
+│   │   ├── zogPrompt.ts          # Zog Prompt
+│   │   └── types.ts              # LLM 类型
+│   │
+│   └── scenes/
+│       └── SceneManager.ts        # 场景管理器
 │
-├── components/               # 组件
-│   ├── common/              # 通用组件
-│   │   ├── Button.tsx
-│   │   ├── Input.tsx
-│   │   ├── Modal.tsx
-│   │   └── CRTOverlay.tsx
+├── features/
+│   ├── zog/
+│   │   ├── zogSlice.ts           # Zog 状态管理
+│   │   ├── types.ts              # Zog 类型定义
+│   │   └── components/
+│   │       ├── ZogRoom.tsx       # 客厅可视化
+│   │       └── ZogChatWindow.tsx # 聊天窗口
 │   │
-│   ├── arena/               # 斗兽场组件
-│   │   ├── AgentCard.tsx
-│   │   ├── BattleLog.tsx
-│   │   ├── DraftScreen.tsx
-│   │   ├── CombatScreen.tsx
-│   │   ├── SettlementScreen.tsx
-│   │   ├── InterventionDock.tsx
-│   │   └── ScenarioSelector.tsx
+│   ├── battle/
+│   │   ├── battleSlice.ts        # 战斗状态管理
+│   │   ├── preparationSlice.ts   # 备战状态管理
+│   │   ├── mockData.ts           # 模拟数据
+│   │   ├── types.ts              # 战斗类型定义
+│   │   └── components/
+│   │       ├── BattleScreen.tsx
+│   │       ├── PreparationWizard.tsx
+│   │       ├── IntentClarification.tsx
+│   │       ├── EntityCard.tsx
+│   │       ├── LogEntry.tsx
+│   │       ├── PeriodicBriefingCard.tsx
+│   │       ├── FinalReportCard.tsx
+│   │       └── TacticalBar.tsx
 │   │
-│   ├── hub/                 # 客厅组件
-│   │   ├── ZogCharacter.tsx
-│   │   ├── TVFrame.tsx
-│   │   ├── ApplianceTrigger.tsx
-│   │   └── ResourceBar.tsx
+│   ├── meta/
+│   │   ├── metaSlice.ts          # 演员持久化数据
+│   │   ├── types.ts              # 演员类型
+│   │   └── components/
+│   │       ├── AgentDashboard.tsx
+│   │       └── ActorDetailModal.tsx
 │   │
-│   └── companion/            # 陪伴组件
-│       ├── ChatSidebar.tsx
-│       ├── ChatInput.tsx
-│       └── AffectionMeter.tsx
+│   ├── shop/
+│   │   └── components/
+│   │       └── ActorPayModal.tsx
+│   │
+│   └── settings/
+│       ├── modelConfigSlice.ts   # 模型配置
+│       └── components/
+│           └── ModelConfigModal.tsx
 │
-├── core/                    # 核心逻辑
-│   ├── constants/           # 常量
-│   │   └── index.ts         # 颜色、路由、游戏配置
-│   │
-│   ├── types/               # 类型定义
-│   │   └── index.ts         # 所有 TypeScript 接口
-│   │
-│   ├── ai/                  # AI 服务
-│   │   ├── AIService.ts     # 通用接口
-│   │   ├── SiliconFlow.ts   # 硅基流动实现
-│   │   ├── Gemini.ts        # Gemini 实现
-│   │   └── Director.ts       # 导演模式
-│   │
-│   ├── db/                  # 数据库
-│   │   ├── db.ts            # LowDB 连接
-│   │   ├── schema.ts        # 数据结构
-│   │   └── repositories/    # 数据访问层
-│   │       ├── PlayerRepository.ts
-│   │       └── ZogRepository.ts
-│   │
-│   ├── battle/              # 战斗逻辑
-│   │   ├── CombatEngine.ts  # 战斗引擎
-│   │   ├── DamageCalculator.ts
-│   │   └── EventQueue.ts    # 干预事件队列
-│   │
-│   └── utils/               # 工具函数
-│       ├── crypto.ts         # 加解密
-│       └── formatter.ts      # 格式化
+├── stores/
+│   └── index.ts                  # 主 Store (Zustand + Slices)
 │
-├── features/                # 功能模块
-│   ├── arena/              # 斗兽场特性
-│   │   ├── hooks/
-│   │   │   └── useCombat.ts
-│   │   └── slices/
-│   │       └── arenaSlice.ts
-│   │
-│   ├── hub/                 # 客厅特性
-│   │   └── ...
-│   │
-│   └── companion/            # 陪伴特性
-│       └── ...
+├── hooks/
+│   └── useIdleIncome.ts          # 挂机收益 Hook
 │
-├── hooks/                   # 自定义 Hooks
-│   ├── useGameStore.ts
-│   ├── useAudio.ts
-│   └── useSpine.ts
+├── components/
+│   ├── common/
+│   │   └── CRTOverlay.tsx       # CRT 电视效果
+│   └── ui/
+│       ├── StarRadio.tsx         # 星际收音机
+│       └── Typewriter.tsx        # 打字机效果
 │
-├── stores/                  # Zustand Store
-│   └── index.ts             # 主 Store（Slices 模式）
-│
-├── pages/                   # 页面
+├── pages/
 │   ├── SplashScreen.tsx
-│   ├── HubView.tsx
-│   ├── ArenaView.tsx
-│   └── SettingsView.tsx
-│
-├── styles/                  # 样式
-│   └── globals.css          # 全局样式 + Tailwind
+│   ├── HubView.tsx              # 客厅页面
+│   ├── ShopView.tsx             # 商店页面
+│   ├── InventoryView.tsx         # 背包页面
+│   ├── ArenaView.tsx            # 战斗页面
+│   └── AgentDashboard.tsx       # 演员管理页面
 │
 ├── App.tsx
 └── main.tsx
@@ -242,57 +203,32 @@ src/
 
 ---
 
-## 5. 状态管理 (Zustand Slices)
+## 5. 状态管理 (Zustand)
+
+### 5.1 独立 Zog Store
 
 ```typescript
-// stores/index.ts
+// src/features/zog/zogSlice.ts
 
-// Player Slice
-interface PlayerSlice {
-  gold: number;
-  keyboardLevel: number;
-  crtLevel: number;
-  addGold(amount: number): void;
-  spendGold(amount: number): boolean;
-  upgradeEquipment(type: 'keyboard' | 'crt'): void;
+interface ZogStore {
+  currentState: ZogState;
+  currentScript: ZogSessionScript | null;
+  isAway: boolean;
+  chatHistory: ChatMessage[];
+  exp: number;
+  level: number;
+
+  addExp(amount: number, source: 'GIFT' | 'CHAT'): void;
+  addChatMessage(message): void;
+  generateDailyScript(): Promise<void>;
+  startScavenge(): boolean;
+  completeScavenge(): { gold: number; item?: string; text: string } | null;
 }
+```
 
-// Zog Slice
-interface ZogSlice {
-  affection: number;
-  currentActivity: ZogActivity;
-  focusMode: boolean;
-  interact(type: 'feed' | 'pet'): void;
-  toggleFocusMode(): void;
-}
+### 5.2 主 Store (src/stores/index.ts)
 
-// Arena Draft Slice
-interface ArenaDraftSlice {
-  availableAgents: Agent[];
-  selectedScenario: string | null;
-  activeMutations: string[];
-  rerollAgents(): void;
-  selectScenario(id: string): void;
-}
-
-// Combat Slice
-interface CombatSlice {
-  combatStatus: CombatStatus;
-  roundCount: number;
-  agentsRuntime: AgentRuntime[];
-  battleLogs: BattleLog[];
-  submitGodPrompt(prompt: string): void;
-}
-
-// Settings Slice
-interface SettingsSlice {
-  volume: number;
-  apiConfig: ApiConfig;
-  setVolume(vol: number): void;
-  setApiConfig(config: Partial<ApiConfig>): void;
-}
-
-// 主 Store
+```typescript
 type GameStore = PlayerSlice &
                  ZogSlice &
                  ArenaDraftSlice &
@@ -347,7 +283,39 @@ export default defineConfig({
 
 | 工具 | 版本 |
 |------|------|
-| Node.js | v24.13.0 |
-| @tailwindcss/node | 4.1.18 |
-| pnpm / npm | 最新 |
+| Node.js | v20+ |
+| npm | 10.x |
 | VS Code | 最新（推荐） |
+
+---
+
+## 8. 支持的场景
+
+| 场景 ID | 名称 | 描述 |
+|---------|------|------|
+| `tiktok_battle` | TikTok 流量战 | 流量即生命值 |
+| `island_survival` | 荒岛大逃杀 | 经典大逃杀规则 |
+| `casino_night` | 星际赌场 | 运气与策略并重 |
+
+---
+
+## 9. 核心开发原则
+
+### 9.1 数值硬编码
+
+所有游戏机制数值计算必须用 TypeScript，避免 LLM 幻觉：
+
+- 伤害公式：`baseAtk * multiplier * diceRoll(0.8-1.2)`
+- Buff 效果：TypeScript 硬编码，LLM 只输出情绪标签
+- 经济计算：前端校验，防止作弊
+
+### 9.2 LLM 职责分离
+
+- **LLM 只负责叙事**：输出自然语言文本
+- **数值由前端计算**：所有游戏数值逻辑在 TypeScript 中处理
+
+### 9.3 存储策略
+
+- **高频数据**：Zustand 内存状态
+- **低频数据**：IndexedDB 持久化
+- **静态数据**：TypeScript 常量
