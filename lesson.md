@@ -120,6 +120,75 @@ function calculateDamage(baseAtk, targetDef, isCritical) {
 
 ## 教训记录 (Lessons Learned)
 
+### 2026-02-18
+
+#### Bug 1: 上帝指令被 Slice 内部吞掉
+
+**问题**：`processNextGodCommand` 在 `nextTurn()` 内部被调用，直接清空了队列，导致外部 Game Loop 读取时队列为空。
+
+**修正**：
+- 删除 `processNextGodCommand`
+- 新增 `consumeGodCommand(id: string)` - 只有当外部 Game Loop 明确表示"已发送给 AI"后才移除
+- `addGodCommand` 仍然立即在日志显示"指令已发送"，但保留指令在队列中
+
+#### Bug 2: nextTurn 递归死循环风险
+
+**问题**：使用 `get().nextTurn()` 递归跳过死者，可能导致栈溢出。
+
+**修正**：
+- 在 `nextTurn()` 开头先检查胜负条件（只剩1人存活？全员阵亡？）
+- 使用 `while` 循环寻找下一个存活者
+- 检测绕一圈后进入新回合
+
+#### Bug 3: 回合索引逻辑脆弱
+
+**修正**：使用模运算
+```typescript
+const nextIndex = (currentSpeakerIndex + 1) % turnOrder.length;
+if (nextIndex <= currentSpeakerIndex) {
+  roundCount++; // 新回合
+}
+```
+
+**Why**: `nextIndex === 0` 的判断有漏洞。当 `turnOrder[0]` 的角色死亡时，while 循环会跳过它，导致 `nextIndex` 永远不等于 0，无法触发新回合。
+
+正确做法是比较索引关系：`nextIndex <= currentSpeakerIndex` 表示绕了一圈。
+
+#### Feature: Mock Battle Loop 实现
+
+**实现要点**：
+- `mockGenerateTurn()` 异步函数，模拟 AI 响应
+- 检查 `godCommandQueue`，如果有指令生成特殊 Log 并调用 `consumeGodCommand`
+- 随机攻击造成 10-30 伤害
+- 生成随机战斗台词
+- 最后调用 `nextTurn()` 推进回合
+
+**UI 集成要点**：
+- `useEffect` 监听 `currentSpeakerId` 变化
+- 设置 `setTimeout(1500ms)` 模拟 AI 思考时间
+- 自动模式：可选开关，持续调用 `mockGenerateTurn()`
+
+#### Bug 4: generateTurn 无异常处理导致游戏卡死
+
+**问题**：`generateTurn()` 没有 try-catch 保护，LLM 返回非 JSON 格式时函数崩溃，`nextTurn()` 永远不执行，游戏卡死。
+
+**修正**：添加 try-catch，并使用"保底演出"策略：
+- catch 块生成默认响应，而非打印错误
+- 台词：`(...似乎被干扰了...) 呃... 刚刚信号不好`
+- 动作：`* 尴尬地挠了挠头 *`
+- 伤害：10 点保底伤害
+- 日志类型：使用 `NORMAL` 而非 `SYSTEM`
+
+**Why**: 这样玩家只会觉得角色"发呆了一下"，而不是游戏崩溃。
+
+**经验教训**：
+
+| 问题 | 原因 | 教训 |
+|------|------|------|
+| 异常导致函数中断 | 无 try-catch | 必须保护所有异步调用 |
+| nextTurn() 不执行 | 异常跳过了代码路径 | 无论成功失败都要推进回合 |
+| 错误提示体验差 | 用 SYSTEM 类型红色日志 | 玩家以为是游戏坏了 |
+
 ### 2026-02-17
 - **问题**: 无（项目初始化阶段）
 - **规则**: 遵守上述开发规则
